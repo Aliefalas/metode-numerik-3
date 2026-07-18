@@ -1,1 +1,0 @@
-# metode-numerik-3
