@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Belajar Metode Numerik - Interpolasi</title>
+    <!-- Font dan Icon -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        /* --- ROOT & THEME COLOR VARIATION --- */
+        :root {
+            --bg-primary: #080c14;
+            --bg-secondary: #0d1527;
+            --accent-blue: #3b82f6;
+            --accent-cyan: #06b6d4;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --glass-bg: rgba(13, 21, 39, 0.65);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* --- ANIMATED SMOOTH BACKGROUND --- */
+        .ambient-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            overflow: hidden;
+            background: radial-gradient(circle at 30% 20%, #1e293b 0%, #080c14 100%);
+        }
+
+        .floating-blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(55px);
+            animation: pulse-move 20s infinite alternate ease-in-out;
+            pointer-events: none;
+        }
+
+        .blob-1 {
+            width: 600px;
+            height: 600px;
+            top: -10%;
+            left: -10%;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.18) 0%, rgba(0,0,0,0) 70%);
+            animation-duration: 25s;
+        }
+
+        .blob-2 {
+            width: 500px;
+            height: 500px;
+            bottom: -10%;
+            right: -10%;
+            background: radial-gradient(circle, rgba(6, 182, 212, 0.15) 0%, rgba(0,0,0,0) 70%);
+            animation-duration: 18s;
+        }
+
+        @keyframes pulse-move {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(100px, 60px) scale(1.15); }
+        }
+
+        /* --- LAYOUT STRUCTURE --- */
+        .app-container {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* --- SIDEBAR NAV (GLASSMORPHISM) --- */
+        .sidebar {
+            width: 280px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-right: 1px solid var(--glass-border);
+            padding: 2.5rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            position: fixed;
+            height: 100vh;
+            z-index: 10;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 2.5rem;
+            padding-left: 0.5rem;
+        }
+
+        .brand i {
+            font-size: 1.8rem;
+            color: var(--accent-cyan);
+            text-shadow: 0 0 10px rgba(6, 182, 212, 0.5);
+        }
+
+        .brand-title {
+            font-weight: 800;
+            font-size: 1.15rem;
+            letter-spacing: 0.5px;
+            background: linear-gradient(135deg, #fff, #94a3b8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-size: 0.95rem;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-btn:hover, .nav-btn.active {
+            background: rgba(59, 130, 246, 0.15);
+            color: var(--text-main);
+            border-left: 4px solid var(--accent-blue);
+            padding-left: 1.25rem;
+        }
+
+        /* --- MAIN VIEWPORT --- */
+        .viewport {
+            margin-left: 280px;
+            flex-grow: 1;
+            padding: 3rem;
+            max-width: 1200px;
+        }
+
+        .page {
+            display: none;
+            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- GLASS CARDS --- */
+        .glass-card {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 2.5rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--glass-shadow);
+        }
+
+        /* --- ELEGANT TEAM CARD IN HOME --- */
+        .team-section {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 255, 255, 0.01) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 16px;
+            padding: 2rem;
+            margin-bottom: 2.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .team-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: linear-gradient(to bottom, var(--accent-blue), var(--accent-cyan));
+        }
+
+        .team-title {
+            font-size: 0.85rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--accent-cyan);
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .team-member {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding: 0.5rem 0;
+        }
+
+        .member-name {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #ffffff;
+            letter-spacing: -0.3px;
+        }
+
+        .member-nim {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        /* --- TYPOGRAPHY --- */
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 1.5rem;
+            background: linear-gradient(to right, #ffffff, #94a3b8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--accent-cyan);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        h3 {
+            font-size: 1.15rem;
+            font-weight: 600;
+            color: #fff;
+            margin: 1.25rem 0 0.5rem 0;
+        }
+
+        p {
+            color: #cbd5e1;
+            line-height: 1.7;
+            margin-bottom: 1.25rem;
+            font-size: 1rem;
+        }
+
+        /* --- INTERACTIVE FORMULA & MATH EXPRESSION --- */
+        #formula-container {
+            display: block;
+            background: rgba(4, 7, 12, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-left: 4px solid var(--accent-cyan);
+            border-radius: 12px;
+            padding: 1.75rem;
+            margin: 1.25rem 0;
+            overflow-x: auto;
+            text-align: center;
+        }
+
+        .math-expr {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Fira Code', monospace;
+            font-size: 1.15rem;
+            color: #38bdf8;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        /* Pecahan bertingkat rapi tanpa tanda garing miring */
+        .math-fraction {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            vertical-align: middle;
+            padding: 0 8px;
+        }
+
+        .math-numerator {
+            border-bottom: 2px solid var(--text-main);
+            padding-bottom: 4px;
+            text-align: center;
+            width: 100%;
+        }
+
+        .math-denominator {
+            padding-top: 4px;
+            text-align: center;
+            width: 100%;
+        }
+
+        /* --- HOME GRID INTERACTION --- */
+        .home-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+
+        .card-option {
+            background: linear-gradient(135deg, rgba(17, 24, 39, 0.8) 0%, rgba(31, 41, 55, 0.6) 100%);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 16px;
+            padding: 2.25rem;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .card-option:hover {
+            transform: translateY(-8px);
+            border-color: var(--accent-cyan);
+            box-shadow: 0 12px 30px rgba(6, 182, 212, 0.2);
+        }
+
+        .card-option i {
+            font-size: 2.5rem;
+            color: var(--accent-cyan);
+            margin-bottom: 1.5rem;
+        }
+
+        /* --- INTERACTIVE TRIAL WIDGET --- */
+        .trial-widget {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px dashed rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 1.75rem;
+            margin-top: 2rem;
+        }
+
+        .grid-inputs {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .input-box {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .input-box label {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .input-box input {
+            background: rgba(8, 12, 20, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 0.65rem;
+            color: #fff;
+            font-weight: 600;
+            text-align: center;
+            transition: border-color 0.3s;
+        }
+
+        .input-box input:focus {
+            outline: none;
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 8px rgba(6, 182, 212, 0.3);
+        }
+
+        .interactive-steps {
+            background: rgba(4, 7, 12, 0.95);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-top: 1.5rem;
+            border-left: 4px solid var(--accent-cyan);
+        }
+
+        .step-row {
+            margin-bottom: 1.5rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+        }
+
+        .step-row:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+
+        .step-title {
+            font-size: 0.9rem;
+            color: var(--accent-blue);
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* --- PANDUAN INTERACTIVE BLOCKS --- */
+        .tutorial-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .tutorial-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+
+        .tutorial-badge {
+            display: inline-block;
+            background: rgba(6, 182, 212, 0.15);
+            color: var(--accent-cyan);
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+            text-transform: uppercase;
+        }
+
+        .form-control {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .form-control label {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        /* --- CUSTOM BULLET LISTS --- */
+        .step-list {
+            list-style: none;
+            margin: 1.5rem 0;
+        }
+
+        .step-list li {
+            position: relative;
+            padding-left: 2rem;
+            margin-bottom: 1.25rem;
+            line-height: 1.7;
+        }
+
+        .step-list li::before {
+            content: "\f058";
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            position: absolute;
+            left: 0;
+            top: 2px;
+            color: var(--accent-cyan);
+        }
+
+        .highlight-box {
+            background: rgba(59, 130, 246, 0.1);
+            border-left: 4px solid var(--accent-blue);
+            border-radius: 0 12px 12px 0;
+            padding: 1rem 1.25rem;
+            margin: 1rem 0;
+        }
+
+        /* --- PREVENTING BLOCKS OVERFLOW --- */
+        code, pre {
+            font-family: 'Fira Code', monospace;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #38bdf8;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Ambient Glow effects -->
+    <div class="ambient-bg">
+        <div class="floating-blob blob-1"></div>
+        <div class="floating-blob blob-2"></div>
+    </div>
+
+    <div class="app-container">
+        
+        <!-- SIDEBAR -->
+        <div class="sidebar">
+            <div class="brand">
+                <i class="fa-solid fa-calculator"></i>
+                <div class="brand-title">NUMERIK-WEB</div>
+            </div>
+            <button class="nav-btn active" onclick="navigate('home')"><i class="fa-solid fa-house"></i> Home</button>
+            <button class="nav-btn" onclick="navigate('rumus')"><i class="fa-solid fa-compass-drafting"></i> Rumus & Eksperimen</button>
+            <button class="nav-btn" onclick="navigate('panduan')"><i class="fa-solid fa-book-open"></i> Panduan Praktis</button>
+            <button class="nav-btn" onclick="navigate('pengaturan')"><i class="fa-solid fa-sliders"></i> Pengaturan</button>
+        </div>
+
+        <!-- MAIN VIEWPORT -->
+        <div class="viewport">
+
+            <!-- ================= PAGE 1: HOME ================= -->
+            <div id="home" class="page active">
+                <div class="glass-card">
+                    <h1>Sistem Pembelajaran Interpolasi</h1>
+                    <p>Selamat datang di platform digital interaktif Metode Numerik. Aplikasi ini dirancang khusus untuk mempermudah pemahaman proses pencarian nilai antara (Interpolasi) menggunakan dua skema komputasi matematika terpopuler secara real-time.</p>
+                    
+                    <!-- ELEGANT TEAM SECTION -->
+                    <div class="team-section">
+                        <div class="team-title">
+                            <i class="fa-solid fa-users"></i> Kelompok Penyusun Sistem
+                        </div>
+                        <div class="team-grid">
+                            <div class="team-member">
+                                <span class="member-name">Muhammad Alif Al-Asyarie</span>
+                                <span class="member-nim">NIM 2403010189</span>
+                            </div>
+                            <div class="team-member">
+                                <span class="member-name">Naufal Fawwaz Firdausi</span>
+                                <span class="member-nim">NIM 2403010190</span>
+                            </div>
+                            <div class="team-member">
+                                <span class="member-name">Naufal Rifqi Yudha Pratama</span>
+                                <span class="member-nim">NIM 2403010201</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="home-grid">
+                        <div class="card-option" onclick="selectMethod('lanjar')">
+                            <i class="fa-solid fa-chart-line"></i>
+                            <h2>Interpolasi Lanjar</h2>
+                            <p>Menghubungkan dua koordinat titik sampel dengan satu garis lurus orde satu. Sangat cepat, efisien, dan andal untuk rentang data linier sempit.</p>
+                        </div>
+                        <div class="card-option" onclick="selectMethod('lagrange')">
+                            <i class="fa-solid fa-wave-square"></i>
+                            <h2>Polinom Lagrange</h2>
+                            <p>Merangkai pendekatan polinomial fleksibel berderajat n tanpa memedulikan batasan gradien lurus. Ideal untuk banyak koordinat sampel.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= PAGE 2: RUMUS & EKSPERIMEN ================= -->
+            <div id="rumus" class="page">
+                <div class="glass-card">
+                    <h1>Rumus Eksperimen & Uji Coba</h1>
+                    <p>Sesuaikan nilai input koordinat sampel di bawah ini untuk melihat bagaimana rumus matematika bekerja secara dinamis di setiap baris perhitungannya secara runut!</p>
+                    
+                    <div style="margin-bottom: 2rem;">
+                        <label style="font-weight: 700; color: var(--accent-cyan); display: block; margin-bottom: 0.5rem;">Pilih Modul Uji Coba:</label>
+                        <select id="selectedMethod" onchange="toggleExptMode()" style="width:100%; background:rgba(15,23,42,0.8); border:1px solid var(--glass-border); padding:0.75rem; border-radius:10px; color:#fff; font-weight:600;">
+                            <option value="lanjar">Interpolasi Lanjar (Linear)</option>
+                            <option value="lagrange">Polinom Lagrange (Orde 2 - 3 Titik)</option>
+                        </select>
+                    </div>
+
+                    <!-- INTERACTIVE EXPERIMENT WIDGET -->
+                    <div class="trial-widget">
+                        <h2>Panel Modifikasi Titik Sampel</h2>
+                        <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:1.5rem;">Masukkan koordinat x dan y yang ingin dicoba. Ubah angkanya dan amati perubahan baris rumusnya secara instan.</p>
+                        
+                        <!-- Inputs for Linear -->
+                        <div id="inputs-lanjar" class="grid-inputs">
+                            <div class="input-box">
+                                <label>x₀</label>
+                                <input type="number" id="l-x0" value="1" oninput="runLiveExpt()">
+                            </div>
+                            <div class="input-box">
+                                <label>y₀</label>
+                                <input type="number" id="l-y0" value="2" oninput="runLiveExpt()">
+                            </div>
+                            <div class="input-box">
+                                <label>x₁</label>
+                                <input type="number" id="l-x1" value="3" oninput="runLiveExpt()">
+                            </div>
+                            <div class="input-box">
+                                <label>y₁</label>
+                                <input type="number" id="l-y1" value="8" oninput="runLiveExpt()">
+                            </div>
+                            <div class="input-box" style="border-left: 2px solid var(--accent-cyan); padding-left: 10px;">
+                                <label style="color:var(--accent-cyan)">Target x</label>
+                                <input type="number" id="l-xt" value="2" oninput="runLiveExpt()">
+                            </div>
+                        </div>
+
+                        <!-- Inputs for Lagrange -->
+                        <div id="inputs-lagrange" class="grid-inputs" style="display:none;">
+                            <div class="input-box">
+                                <label>x₀</label>
+                                <input type="number" id="lg-x0" value="1" oninput="runLiveExpt()">
+                            </div>
+                            <div class="input-box">
+                                <label>y₀</label>
+                                <input type="number" id="lg-y0" value="2" oninput="runLiveExpt()">
+                            </div>
+                            <div class="input-box">
+                                <label>x₁</label>
+                                <input type="number" id="lg-x1" value="2" oninput="runLiveExpt()">
+                            </div>
+                            <div class="input-box">
+                                <label>y₁</label>
+                                <input type="number" id="lg-y1" value="3" oninput="runLiveExpt()">
+                            </div>
+                            <div class="input-box">
+                                <label>x₂</label>
+                                <input type="number" id="lg-x2" value="4" oninput="runLiveExpt()">
+                            </div>
+                            <div class="input-box">
+                                <label>y₂</label>
+                                <input type="number" id="lg-y2" value="10" oninput="runLiveExpt()">
+                            </div>
+                            <div class="input-box" style="border-left: 2px solid var(--accent-cyan); padding-left: 10px;">
+                                <label style="color:var(--accent-cyan)">Target x</label>
+                                <input type="number" id="lg-xt" value="3" oninput="runLiveExpt()">
+                            </div>
+                        </div>
+
+                        <!-- LIVE STEPS CALCULATION OUTPUT -->
+                        <div class="interactive-steps" id="exptResult">
+                            <!-- Injected dynamically by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= PAGE 3: PANDUAN PENGGUNAAN ================= -->
+            <div id="panduan" class="page">
+                <div class="glass-card">
+                    <h1>Panduan Penggunaan & Pemahaman Rumus</h1>
+                    <p>Selamat datang di pusat bantuan pengguna baru. Halaman ini dirancang khusus untuk memandu Anda memahami cara kerja modul <strong>Rumus & Eksperimen</strong> agar dapat menguasai interpolasi dengan cepat.</p>
+                    
+                    <hr style="border: 0; height: 1px; background: rgba(255,255,255,0.1); margin: 2rem 0;">
+
+                    <h2><i class="fa-solid fa-circle-info"></i> Memahami Komponen Input Variabel</h2>
+                    <p>Di dalam modul eksperimen, Anda akan menemukan beberapa input box yang disimbolkan dengan notasi matematika. Berikut adalah arti dari masing-masing simbol tersebut:</p>
+                    
+                    <div class="tutorial-container">
+                        <div class="tutorial-card">
+                            <div class="tutorial-badge">Variabel Diketahui (Input Data)</div>
+                            <p style="margin:0;">
+                                <strong>x₀, x₁, x₂</strong> adalah nilai sumbu horizontal (Absis) dari data yang Anda miliki.<br>
+                                <strong>y₀, y₁, y₂</strong> adalah nilai sumbu vertikal (Ordinat) dari data tersebut.<br>
+                                <em>Contoh:</em> Jika Anda mengukur suhu air pada pukul 1 (suhu 2°C) dan pukul 3 (suhu 8°C), maka koordinatnya adalah <strong>(1, 2)</strong> sebagai (x₀, y₀) dan <strong>(3, 8)</strong> sebagai (x₁, y₁).
+                            </p>
+                        </div>
+
+                        <div class="tutorial-card" style="border-color: rgba(6, 182, 212, 0.3);">
+                            <div class="tutorial-badge" style="background: rgba(6, 182, 212, 0.2);">Target Variabel (Nilai yang dicari)</div>
+                            <p style="margin:0;">
+                                <strong>Target x (xₜ)</strong> adalah nilai sumbu horizontal tempat Anda ingin memprediksi nilai y-nya.<br>
+                                <em>Contoh:</em> Anda ingin memperkirakan berapa suhu air pada pukul 2, maka masukkan angka <strong>2</strong> di kolom <strong>Target x</strong>.
+                            </p>
+                        </div>
+                    </div>
+
+                    <h2 style="margin-top: 2.5rem;"><i class="fa-solid fa-graduation-cap"></i> Cara Menggunakan Rumus & Eksperimen</h2>
+                    <ul class="step-list">
+                        <li><strong>Langkah 1 (Navigasi):</strong> Klik menu <strong>Rumus & Eksperimen</strong> di sidebar sebelah kiri atau klik salah satu pilihan kartu di halaman utama.</li>
+                        <li><strong>Langkah 2 (Pilih Metode):</strong> Tentukan metode yang ingin Anda pelajari lewat dropdown selector (bisa *Lanjar* atau *Lagrange*).</li>
+                        <li><strong>Langkah 3 (Ubah Angka):</strong> Ganti nilai di dalam input box sampel sesuai data yang Anda miliki. Coba ketik angka desimal maupun negatif.</li>
+                        <li><strong>Langkah 4 (Amati Perubahan):</strong> Lihat ke bagian bawah pada box hitam bergaris cyan. Persamaan rumus akan langsung memecah angkanya secara vertikal bertingkat tanpa tanda pembagi garing miring (`/`) yang membingungkan.</li>
+                    </ul>
+
+                    <div class="highlight-box">
+                        <h4 style="font-weight:700; color:#fff; margin-bottom:6px;"><i class="fa-solid fa-lightbulb"></i> Tips untuk Pengguna Baru:</h4>
+                        <p style="font-size:0.9rem; margin-bottom:0;">Cobalah masukkan nilai <strong>x₁</strong> yang sama dengan <strong>x₀</strong>. Anda akan melihat pesan error dinamis yang menjelaskan bahwa pembagian dengan angka nol (0) tidak diperbolehkan secara matematis. Ini sangat membantu pemahaman logika batas interpolasi!</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= PAGE 4: PENGATURAN ================= -->
+            <div id="pengaturan" class="page">
+                <div class="glass-card">
+                    <h1>Pengaturan Visual</h1>
+                    <p>Sesuaikan preferensi kinerja performa grafis rendering perangkat Anda lewat opsi berikut.</p>
+                    
+                    <div class="form-control" style="margin-bottom:1.5rem;">
+                        <label>Gaya Transparansi (Glassmorphism):</label>
+                        <select id="configGlass" onchange="adjustGlassOpacity(this.value)" style="width:100%; background:rgba(15,23,42,0.8); border:1px solid var(--glass-border); padding:0.75rem; border-radius:10px; color:#fff; font-weight: 600;">
+                            <option value="high">Ketajaman Blur Tinggi (Rekomendasi)</option>
+                            <option value="medium">Transparansi Sedang</option>
+                            <option value="low">Warna Gelap Solid (Hemat Performa RAM)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-control">
+                        <label>Keadaan Animasi Latar Belakang:</label>
+                        <select id="configAnim" onchange="toggleAnim(this.value)" style="width:100%; background:rgba(15,23,42,0.8); border:1px solid var(--glass-border); padding:0.75rem; border-radius:10px; color:#fff; font-weight: 600;">
+                            <option value="true">Aktif Mengambang (Sangat Estetik)</option>
+                            <option value="false">Nonaktifkan (Statik)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- --- CORE INTERACTIVE COMPUTING JAVASCRIPT --- -->
+    <script>
+        // NAVIGATION SYSTEM
+        function navigate(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+
+            const targetPage = document.getElementById(pageId);
+            if (targetPage) {
+                targetPage.classList.add('active');
+            }
+
+            // Find matching nav button
+            const activeBtn = Array.from(document.querySelectorAll('.nav-btn')).find(b => b.outerHTML.includes(`'${pageId}'`));
+            if (activeBtn) {
+                activeBtn.classList.add('active');
+            }
+        }
+
+        function selectMethod(method) {
+            document.getElementById('selectedMethod').value = method;
+            toggleExptMode();
+            navigate('rumus');
+        }
+
+        function toggleExptMode() {
+            const method = document.getElementById('selectedMethod').value;
+            if (method === 'lanjar') {
+                document.getElementById('inputs-lanjar').style.display = 'grid';
+                document.getElementById('inputs-lagrange').style.display = 'none';
+            } else {
+                document.getElementById('inputs-lanjar').style.display = 'none';
+                document.getElementById('inputs-lagrange').style.display = 'grid';
+            }
+            runLiveExpt();
+        }
+
+        // Helper untuk merapikan tampilan angka desimal
+        function formatNum(num) {
+            return parseFloat(num.toFixed(4)).toString();
+        }
+
+        // LIVE MATHEMATICAL RUNTIME COMPUTATION
+        function runLiveExpt() {
+            const method = document.getElementById('selectedMethod').value;
+            const container = document.getElementById('exptResult');
+
+            if (method === 'lanjar') {
+                // Get Linear inputs
+                const x0 = parseFloat(document.getElementById('l-x0').value);
+                const y0 = parseFloat(document.getElementById('l-y0').value);
+                const x1 = parseFloat(document.getElementById('l-x1').value);
+                const y1 = parseFloat(document.getElementById('l-y1').value);
+                const xt = parseFloat(document.getElementById('l-xt').value);
+
+                // Validation to prevent empty or non-numeric bugs
+                if (isNaN(x0) || isNaN(y0) || isNaN(x1) || isNaN(y1) || isNaN(xt)) {
+                    container.innerHTML = `<span style="color:#e11d48; font-weight:700;">⚠️ Harap isi semua nilai masukan terlebih dahulu!</span>`;
+                    return;
+                }
+
+                if (x1 === x0) {
+                    container.innerHTML = `<span style="color:#ef4444; font-weight:bold;">⚠️ Error Batas Matematis: Nilai x₁ tidak boleh sama dengan x₀ untuk menghindari pembagian dengan angka nol!</span>`;
+                    return;
+                }
+
+                // Math operations step-by-step
+                const numDiff = y1 - y0;
+                const denDiff = x1 - x0;
+                const slope = numDiff / denDiff;
+                const targetDiff = xt - x0;
+                const product = slope * targetDiff;
+                const finalResult = y0 + product;
+
+                container.innerHTML = `
+                    <div class="step-row">
+                        <div class="step-title"><i class="fa-solid fa-code"></i> Langkah 1: Bentuk Dasar Rumus Interpolasi Lanjar</div>
+                        <div id="formula-container">
+                            <div class="math-expr">
+                                P₁(x) = y₀ + 
+                                <div class="math-fraction">
+                                    <span class="math-numerator">y₁ - y₀</span>
+                                    <span class="math-denominator">x₁ - x₀</span>
+                                </div>
+                                (x - x₀)
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="step-row">
+                        <div class="step-title"><i class="fa-solid fa-arrow-right-to-bracket"></i> Langkah 2: Substitusi Angka Variabel Anda ke Rumus</div>
+                        <div id="formula-container">
+                            <div class="math-expr">
+                                P₁(${formatNum(xt)}) = ${formatNum(y0)} + 
+                                <div class="math-fraction">
+                                    <span class="math-numerator">${formatNum(y1)} - ${formatNum(y0)}</span>
+                                    <span class="math-denominator">${formatNum(x1)} - ${formatNum(x0)}</span>
+                                </div>
+                                (${formatNum(xt)} - ${formatNum(x0)})
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="step-row">
+                        <div class="step-title"><i class="fa-solid fa-square-root-variable"></i> Langkah 3: Evaluasi Hasil Gradien & Selisih Target</div>
+                        <div id="formula-container">
+                            <div class="math-expr">
+                                P₁(${formatNum(xt)}) = ${formatNum(y0)} + (${formatNum(slope)}) &times; (${formatNum(targetDiff)})
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="step-row">
+                        <div class="step-title"><i class="fa-solid fa-square-check"></i> Langkah Akhir: Hasil Prediksi Target Y dari nilai X (${formatNum(xt)})</div>
+                        <div id="formula-container" style="border-left-color: #22c55e;">
+                            <div class="math-expr" style="color: #22c55e; font-weight: 700;">
+                                Target Y = ${formatNum(finalResult)}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (method === 'lagrange') {
+                // Get Lagrange inputs (Orde 2 - 3 Titik)
+                const x0 = parseFloat(document.getElementById('lg-x0').value);
+                const y0 = parseFloat(document.getElementById('lg-y0').value);
+                const x1 = parseFloat(document.getElementById('lg-x1').value);
+                const y1 = parseFloat(document.getElementById('lg-y1').value);
+                const x2 = parseFloat(document.getElementById('lg-x2').value);
+                const y2 = parseFloat(document.getElementById('lg-y2').value);
+                const xt = parseFloat(document.getElementById('lg-xt').value);
+
+                if (isNaN(x0) || isNaN(y0) || isNaN(x1) || isNaN(y1) || isNaN(x2) || isNaN(y2) || isNaN(xt)) {
+                    container.innerHTML = `<span style="color:#e11d48; font-weight:700;">⚠️ Harap isi semua nilai masukan terlebih dahulu!</span>`;
+                    return;
+                }
+
+                if (x0 === x1 || x0 === x2 || x1 === x2) {
+                    container.innerHTML = `<span style="color:#ef4444; font-weight:bold;">⚠️ Error Batas Matematis: Koordinat x sampel tidak boleh ada yang bernilai sama untuk menghindari pembagian dengan nol!</span>`;
+                    return;
+                }
+
+                // Kalkulasi Polinom Pengoverlay Lagrange (L₀, L₁, L₂)
+                const l0_num = (xt - x1) * (xt - x2);
+                const l0_den = (x0 - x1) * (x0 - x2);
+                const L0 = l0_num / l0_den;
+
+                const l1_num = (xt - x0) * (xt - x2);
+                const l1_den = (x1 - x0) * (x1 - x2);
+                const L1 = l1_num / l1_den;
+
+                const l2_num = (xt - x0) * (xt - x1);
+                const l2_den = (x2 - x0) * (x2 - x1);
+                const L2 = l2_num / l2_den;
+
+                const finalResult = (L0 * y0) + (L1 * y1) + (L2 * y2);
+
+                container.innerHTML = `
+                    <div class="step-row">
+                        <div class="step-title"><i class="fa-solid fa-code"></i> Langkah 1: Struktur Polinom Lagrange Orde 2</div>
+                        <div id="formula-container">
+                            <div class="math-expr" style="font-size:1rem;">
+                                P₂(x) = L₀(x)y₀ + L₁(x)y₁ + L₂(x)y₂
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="step-row">
+                        <div class="step-title"><i class="fa-solid fa-arrow-right-to-bracket"></i> Langkah 2: Hitung Koefisien L₀, L₁, dan L₂ Secara Terpisah</div>
+                        <div id="formula-container" style="text-align: left;">
+                            <div class="math-expr" style="margin-bottom:10px;">
+                                L₀ = 
+                                <div class="math-fraction"><span class="math-numerator">(${formatNum(xt)}-${formatNum(x1)})(${formatNum(xt)}-${formatNum(x2)})</span><span class="math-denominator">(${formatNum(x0)}-${formatNum(x1)})(${formatNum(x0)}-${formatNum(x2)})</span></div>
+                                = ${formatNum(L0)}
+                            </div><br>
+                            <div class="math-expr" style="margin-bottom:10px;">
+                                L₁ = 
+                                <div class="math-fraction"><span class="math-numerator">(${formatNum(xt)}-${formatNum(x0)})(${formatNum(xt)}-${formatNum(x2)})</span><span class="math-denominator">(${formatNum(x1)}-${formatNum(x0)})(${formatNum(x1)}-${formatNum(x2)})</span></div>
+                                = ${formatNum(L1)}
+                            </div><br>
+                            <div class="math-expr">
+                                L₂ = 
+                                <div class="math-fraction"><span class="math-numerator">(${formatNum(xt)}-${formatNum(x0)})(${formatNum(xt)}-${formatNum(x1)})</span><span class="math-denominator">(${formatNum(x2)}-${formatNum(x0)})(${formatNum(x2)}-${formatNum(x1)})</span></div>
+                                = ${formatNum(L2)}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="step-row">
+                        <div class="step-title"><i class="fa-solid fa-square-root-variable"></i> Langkah 3: Substitusikan ke Persamaan Utama</div>
+                        <div id="formula-container">
+                            <div class="math-expr">
+                                P₂(${formatNum(xt)}) = (${formatNum(L0)} &times; ${formatNum(y0)}) + (${formatNum(L1)} &times; ${formatNum(y1)}) + (${formatNum(L2)} &times; ${formatNum(y2)})
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="step-row">
+                        <div class="step-title"><i class="fa-solid fa-square-check"></i> Langkah Akhir: Hasil Akhir Polinom Lagrange</div>
+                        <div id="formula-container" style="border-left-color: #22c55e;">
+                            <div class="math-expr" style="color: #22c55e; font-weight: 700;">
+                                P₂(${formatNum(xt)}) = ${formatNum(finalResult)}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // SETTING MANAGEMENT VISUAL EFFECTS
+        function adjustGlassOpacity(val) {
+            const root = document.documentElement;
+            if (val === 'high') {
+                root.style.setProperty('--glass-bg', 'rgba(13, 21, 39, 0.65)');
+                root.style.setProperty('--glass-border', 'rgba(255, 255, 255, 0.08)');
+            } else if (val === 'medium') {
+                root.style.setProperty('--glass-bg', 'rgba(13, 21, 39, 0.45)');
+                root.style.setProperty('--glass-border', 'rgba(255, 255, 255, 0.04)');
+            } else {
+                root.style.setProperty('--glass-bg', '#0d1527');
+                root.style.setProperty('--glass-border', 'rgba(255, 255, 255, 0.02)');
+            }
+        }
+
+        function toggleAnim(state) {
+            const blobs = document.querySelectorAll('.floating-blob');
+            blobs.forEach(b => {
+                b.style.animationPlayState = (state === 'true') ? 'running' : 'paused';
+            });
+        }
+
+        // Initialize App on load
+        window.onload = function() {
+            runLiveExpt();
+        };
+    </script>
+</body>
+</html>
